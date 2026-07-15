@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#120f2d" />
+    <meta name="description" content="Una pequeña aventura romántica en pixel art." />
+    <title>Nuestra Historia: 8 Bits de Amor</title>
+  </head>
+  <body>
+    <main id="app" aria-label="Juego Nuestra Historia: 8 Bits de Amor">
+      <div id="loading-screen" role="status" aria-live="polite">
+        <span class="loading-heart">♥</span>
+        <p>Preparando nuestra historia…</p>
+      </div>
+      <div id="game-container" aria-label="Lienzo del videojuego"></div>
+      <div id="orientation-notice" role="status">
+        <strong>Gira tu teléfono</strong>
+        <span>La aventura se disfruta mejor en horizontal.</span>
+      </div>
+      <div id="fatal-error" role="alert" hidden>
+        No fue posible iniciar el juego. Prueba con un navegador actualizado.
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
