@@ -49,7 +49,7 @@ export class MenuScene extends Phaser.Scene {
       void audioManager.startMusic();
     });
 
-    this.add.text(GAME_WIDTH / 2, 498, '↻ Mejor experiencia con el la tablet o telefono en horizontal mi vida', {
+    this.add.text(GAME_WIDTH / 2, 498, '↻ Mejor experiencia con la tablet o telefono en horizontal mi vida', {
       fontFamily: 'monospace', fontSize: '15px', color: '#c9b8e8',
     }).setOrigin(0.5);
     addSoundButton(this);

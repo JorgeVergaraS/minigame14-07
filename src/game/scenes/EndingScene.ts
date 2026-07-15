@@ -22,7 +22,7 @@ export class EndingScene extends Phaser.Scene {
     // Panel translúcido
     this.add.rectangle(GAME_WIDTH / 2, 258, 780, 410, 0x241b4d, 0.65).setStrokeStyle(5, COLORS.pink);
     this.add.rectangle(GAME_WIDTH / 2, 258, 748, 378, 0x30255f, 0.35).setStrokeStyle(2, COLORS.gold);
-    this.add.text(GAME_WIDTH / 2, 88, 'Feliz cumple mes numero 29, mi amoshito ❤️', {
+    this.add.text(GAME_WIDTH / 2, 88, 'Feliz cumplemes numero 29, mi amoshito ❤️', {
       fontFamily: 'monospace', fontStyle: 'bold', fontSize: '31px', color: '#ffce63', align: 'center',
     }).setOrigin(0.5);
     this.add.text(GAME_WIDTH / 2, 213,
