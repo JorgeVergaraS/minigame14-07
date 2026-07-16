@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { CharacterSelectScene } from './scenes/CharacterSelectScene';
 import { EndingScene } from './scenes/EndingScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -26,6 +27,6 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     height: GAME_HEIGHT,
   },
   input: { activePointers: 4 },
-  scene: [BootScene, MenuScene, GameScene, ReunionScene, EndingScene],
+  scene: [BootScene, MenuScene, CharacterSelectScene, GameScene, ReunionScene, EndingScene],
   render: { pixelArt: true, antialias: false, roundPixels: true },
 };

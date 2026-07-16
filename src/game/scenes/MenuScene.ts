@@ -28,25 +28,34 @@ export class MenuScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     // --- BUTTON ---
-    const button = this.add.image(GAME_WIDTH / 2, 322, 'button').setInteractive({ useHandCursor: true });
+    const button = this.add.image(GAME_WIDTH / 2, 322, 'button');
     this.tweens.add({ targets: button, scaleX: 1.03, scaleY: 1.03, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const buttonText = this.add.text(GAME_WIDTH / 2, 322, 'COMENZAR', {
       fontFamily: 'monospace', fontStyle: 'bold', fontSize: '27px', color: '#fff0e5',
     }).setOrigin(0.5);
+    let starting = false;
     const start = (): void => {
+      if (starting) return;
+      starting = true;
       button.disableInteractive();
+      buttonText.disableInteractive();
+      void audioManager.enableAndStartMusic();
       audioManager.play('buttonmenu');
       this.cameras.main.fadeOut(500, 18, 15, 45);
-      this.time.delayedCall(520, () => this.scene.start('GameScene'));
+      this.time.delayedCall(520, () => this.scene.start('CharacterSelectScene'));
     };
-    button.on('pointerover', () => { button.setTint(0xffd4e4); }).on('pointerout', () => { button.clearTint(); }).on('pointerdown', start);
-    buttonText.setInteractive({ useHandCursor: true }).on('pointerdown', start);
-    this.input.keyboard?.once('keydown-ENTER', start);
-
-    // Iniciar música e intentar reproducir en interacción si el navegador la bloquea
-    void audioManager.startMusic();
-    this.input.once('pointerdown', () => {
-      void audioManager.startMusic();
+    const startHitArea = this.add.zone(GAME_WIDTH / 2, 322, 310, 82)
+      .setInteractive({ useHandCursor: true });
+    startHitArea
+      .on('pointerover', () => { button.setTint(0xffd4e4); })
+      .on('pointerout', () => { button.clearTint(); })
+      .on('pointerup', start);
+    const keyboard = this.input.keyboard;
+    keyboard?.once('keydown-ENTER', start);
+    keyboard?.once('keydown-SPACE', start);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      keyboard?.off('keydown-ENTER', start);
+      keyboard?.off('keydown-SPACE', start);
     });
 
     this.add.text(GAME_WIDTH / 2, 498, '↻ Mejor experiencia con la tablet o telefono en horizontal mi vida', {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COYOTE_TIME_MS, JUMP_BUFFER_MS, PLAYER_JUMP_SPEED, PLAYER_SPEED } from '../constants';
+import type { CharacterKey } from '../scenes/CharacterSelectScene';
 
 export interface MovementInput {
   left: boolean;
@@ -18,9 +19,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private crouching = false;
   private heartWasDown = false;
   private heartAnimationUntil = Number.NEGATIVE_INFINITY;
+  private readonly character: CharacterKey;
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'novia', 2);
+  constructor(scene: Phaser.Scene, x: number, y: number, character: CharacterKey = 'novia') {
+    super(scene, x, y, character, 2);
+    this.character = character;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setScale(0.72).setCollideWorldBounds(true).setDepth(5);
@@ -63,7 +66,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (time < this.heartAnimationUntil) {
       this.setVelocityX(0);
-      this.play('novia-heart', true);
+      this.play(`${this.character}-heart`, true);
       return;
     }
 
@@ -73,7 +76,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.setBodySize(50, 60).setOffset(39, 62);
       }
       this.setVelocityX(0);
-      this.play('novia-crouch', true);
+      this.play(`${this.character}-crouch`, true);
       return;
     }
     if (this.crouching) {
@@ -90,8 +93,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.lastGroundedAt = Number.NEGATIVE_INFINITY;
     }
 
-    if (!grounded) this.play(`novia-jump-${this.facing}`, true);
-    else if (direction !== 0) this.play(`novia-walk-${this.facing}`, true);
-    else this.play(`novia-idle-${this.facing}`, true);
+    if (!grounded) this.play(`${this.character}-jump-${this.facing}`, true);
+    else if (direction !== 0) this.play(`${this.character}-walk-${this.facing}`, true);
+    else this.play(`${this.character}-idle-${this.facing}`, true);
   }
 }

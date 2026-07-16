@@ -6,10 +6,13 @@ import { CollectibleHeart } from '../objects/CollectibleHeart';
 import { MobileControls } from '../objects/MobileControls';
 import { Player } from '../objects/Player';
 import { addSoundButton } from '../ui/addSoundButton';
+import { addPauseButton } from '../ui/addPauseButton';
+import type { CharacterKey } from './CharacterSelectScene';
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
-  private boyfriend!: Phaser.Physics.Arcade.Sprite;
+  private partner!: Phaser.Physics.Arcade.Sprite;
+  private playerCharacter: CharacterKey = 'novia';
   private controls!: MobileControls;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -24,6 +27,10 @@ export class GameScene extends Phaser.Scene {
   private counterText!: Phaser.GameObjects.Text;
   private modal?: Phaser.GameObjects.Container;
   private modalType?: 'message' | 'pause';
+  private pauseShade?: Phaser.GameObjects.Rectangle;
+  private pauseSelection = 0;
+  private pauseActions: Array<() => void> = [];
+  private pauseSelectionRenderers: Array<(selected: boolean) => void> = [];
   private paused = false;
   private ending = false;
   private finalHintCooldown = false;
@@ -31,11 +38,25 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('GameScene'); }
 
+  init(data: { character?: CharacterKey }): void {
+    this.playerCharacter = data.character === 'novio' ? 'novio' : 'novia';
+  }
+
   create(): void {
     this.heartsCollected = 0;
     this.paused = false;
+    this.modal = undefined;
+    this.modalType = undefined;
+    this.pauseSelection = 0;
     this.ending = false;
     this.finalHintCooldown = false;
+    this.lastJumpDown = false;
+    this.pauseShade = undefined;
+    this.pauseActions = [];
+    this.pauseSelectionRenderers = [];
+    // Al volver desde el menú de pausa, Arcade Physics conserva el estado
+    // pausado de la escena anterior. Lo reanudamos antes de crear al jugador.
+    this.physics.resume();
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, 650);
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT).setBackgroundColor(COLORS.night);
     this.createBackground();
@@ -47,11 +68,21 @@ export class GameScene extends Phaser.Scene {
 
     this.controls = new MobileControls(this);
     this.physics.add.collider(this.player, this.platforms);
-    this.physics.add.collider(this.boyfriend, this.platforms);
+    this.physics.add.collider(this.partner, this.platforms);
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08, -120, 40);
     this.cameras.main.fadeIn(350, 18, 15, 45);
 
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.controls.destroy());
+    const keyboard = this.input.keyboard;
+    const onEscape = () => {
+      if (this.modalType === 'message') this.closeMessage(); else this.togglePause();
+    };
+    keyboard?.off('keydown-ESC');
+    keyboard?.on('keydown-ESC', onEscape);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.controls.destroy();
+      keyboard?.off('keydown-ESC', onEscape);
+      this.clearInteractionState();
+    });
   }
 
   update(time: number): void {
@@ -60,6 +91,14 @@ export class GameScene extends Phaser.Scene {
     if (this.modalType === 'message') {
       if (Phaser.Input.Keyboard.JustDown(this.keyEnter) || this.controls.consumeInteract()) {
         this.closeMessage();
+      }
+      return;
+    }
+    if (this.modalType === 'pause') {
+      if (Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keyW)) this.setPauseSelection(0);
+      if (Phaser.Input.Keyboard.JustDown(this.cursors.down) || Phaser.Input.Keyboard.JustDown(this.keyS)) this.setPauseSelection(1);
+      if (Phaser.Input.Keyboard.JustDown(this.keyEnter) || Phaser.Input.Keyboard.JustDown(this.keySpace)) {
+        this.pauseActions[this.pauseSelection]?.();
       }
       return;
     }
@@ -80,7 +119,7 @@ export class GameScene extends Phaser.Scene {
     this.lastJumpDown = jumpDown;
 
     if (this.player.y > 610) this.respawn();
-    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.boyfriend.x, this.boyfriend.y) < 105) this.tryEnding();
+    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.partner.x, this.partner.y) < 105) this.tryEnding();
   }
 
   private createBackground(): void {
@@ -106,11 +145,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createCharacters(): void {
-    this.player = new Player(this, 180, 420);
-    // Novio esperando sentado (Frame 19)
-    this.boyfriend = this.physics.add.sprite(3940, 420, 'novio', 19).setScale(0.72).setDepth(5);
-    this.boyfriend.setBodySize(50, 104).setOffset(39, 18).setCollideWorldBounds(true);
-    this.add.text(3940, 332, 'Yoryo ♥', { fontFamily: 'monospace', fontSize: '18px', color: '#ffce63', backgroundColor: '#120f2dcc', padding: { x: 8, y: 5 } }).setOrigin(0.5);
+    this.player = new Player(this, 180, 420, this.playerCharacter);
+    const partnerCharacter: CharacterKey = this.playerCharacter === 'novia' ? 'novio' : 'novia';
+    this.partner = this.physics.add.sprite(3940, 420, partnerCharacter, 19).setScale(0.72).setDepth(5);
+    this.partner.setBodySize(50, 104).setOffset(39, 18).setCollideWorldBounds(true);
+    const partnerName = partnerCharacter === 'novio' ? 'Yoryo ♥' : 'Tu novia ♥';
+    this.add.text(3940, 332, partnerName, { fontFamily: 'monospace', fontSize: '18px', color: '#ffce63', backgroundColor: '#120f2dcc', padding: { x: 8, y: 5 } }).setOrigin(0.5);
   }
 
   private createCollectibles(): void {
@@ -131,9 +171,6 @@ export class GameScene extends Phaser.Scene {
     this.keySpace = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.keyEnter = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.keyH = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.H);
-    this.input.keyboard.on('keydown-ESC', () => {
-      if (this.modalType === 'message') this.closeMessage(); else this.togglePause();
-    });
   }
 
   private createHud(): void {
@@ -141,6 +178,7 @@ export class GameScene extends Phaser.Scene {
       fontFamily: 'monospace', fontStyle: 'bold', fontSize: '21px', color: '#fff0e5', backgroundColor: '#120f2ddd', padding: { x: 12, y: 8 },
     }).setScrollFactor(0).setDepth(200);
     addSoundButton(this);
+    addPauseButton(this, () => this.togglePause());
   }
 
   private collectHeart(heart: CollectibleHeart): void {
@@ -212,33 +250,150 @@ export class GameScene extends Phaser.Scene {
     this.controls.setVisible(true);
   }
 
-  private togglePause(shade?: Phaser.GameObjects.Rectangle): void {
-    this.paused = !this.paused;
+  private togglePause(): void {
     if (this.paused) {
-      this.physics.pause();
-      this.player.setControlsEnabled(false);
-      this.controls.setVisible(false);
-      const pauseBg = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x09071b, 0.72).setInteractive({ useHandCursor: true }).setScrollFactor(0).setDepth(299);
-      pauseBg.on('pointerdown', () => this.togglePause(pauseBg));
-
-      this.modal = this.add.container(0, 0, [
-        this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'PAUSA\n\nToca la pantalla para continuar', { fontFamily: 'monospace', fontStyle: 'bold', fontSize: '28px', color: '#fff0e5', align: 'center' }).setOrigin(0.5),
-      ]).setScrollFactor(0).setDepth(300);
-      this.modal.setScale(0);
-
-      pauseBg.setAlpha(0);
-      this.tweens.add({ targets: pauseBg, alpha: 1, duration: 300 });
-      this.tweens.add({ targets: this.modal, scale: 1, duration: 300, ease: 'Back.out' });
-      this.modalType = 'pause';
-    } else {
-      if (shade) shade.destroy();
-      this.modal?.destroy(true);
-      this.modal = undefined;
-      this.modalType = undefined;
-      this.physics.resume();
-      this.player.setControlsEnabled(true);
-      this.controls.setVisible(true);
+      this.closePause();
+      return;
     }
+    if (this.modal || this.ending) return;
+
+    this.paused = true;
+    this.pauseSelection = 0;
+    this.pauseActions = [];
+    this.pauseSelectionRenderers = [];
+    this.modalType = 'pause';
+    this.physics.pause();
+    this.player.setControlsEnabled(false);
+    this.controls.setVisible(false);
+
+    const centerX = GAME_WIDTH / 2;
+    const centerY = GAME_HEIGHT / 2;
+    this.pauseShade = this.add.rectangle(centerX, centerY, GAME_WIDTH, GAME_HEIGHT, 0x09071b, 0.78)
+      .setInteractive()
+      .setScrollFactor(0)
+      .setDepth(299)
+      .setAlpha(0);
+
+    const shadow = this.add.rectangle(centerX + 8, centerY + 10, 470, 360, 0x09071b, 0.72);
+    const panel = this.add.rectangle(centerX, centerY, 470, 360, 0x241b4d, 0.98)
+      .setStrokeStyle(5, COLORS.gold);
+    const innerBorder = this.add.rectangle(centerX, centerY, 446, 336, 0x241b4d, 0)
+      .setStrokeStyle(2, COLORS.pink, 0.85);
+    const topAccent = this.add.rectangle(centerX, centerY - 164, 390, 5, COLORS.pink, 1);
+    const title = this.add.text(centerX, centerY - 112, '♥  PAUSA  ♥', {
+      fontFamily: 'monospace', fontStyle: 'bold', fontSize: '34px', color: '#ffce63',
+      stroke: '#e63968', strokeThickness: 6,
+    }).setOrigin(0.5);
+    const subtitle = this.add.text(centerX, centerY - 69, 'NUESTRA HISTORIA TE ESPERA', {
+      fontFamily: 'monospace', fontStyle: 'bold', fontSize: '13px', color: '#e8dfff',
+    }).setOrigin(0.5).setAlpha(0.82);
+
+    let actionLocked = false;
+    const createAction = (
+      index: number,
+      y: number,
+      label: string,
+      baseColor: number,
+      accentColor: number,
+      onPress: () => void,
+    ): Phaser.GameObjects.GameObject[] => {
+      const buttonShadow = this.add.rectangle(centerX + 4, y + 5, 330, 64, 0x09071b, 0.7);
+      const button = this.add.rectangle(centerX, y, 330, 64, baseColor, 1)
+        .setStrokeStyle(3, accentColor, 1)
+        .setInteractive({ useHandCursor: true });
+      const shine = this.add.rectangle(centerX, y - 24, 306, 3, accentColor, 0.72);
+      const buttonText = this.add.text(centerX, y, label, {
+        fontFamily: 'monospace', fontStyle: 'bold', fontSize: '20px', color: '#fff0e5',
+      }).setOrigin(0.5);
+
+      const renderSelection = (selected: boolean): void => {
+        this.tweens.killTweensOf([button, shine, buttonText]);
+        button.setFillStyle(selected ? accentColor : baseColor, 1).setScale(selected ? 1.025 : 1);
+        buttonText.setColor(selected ? '#120f2d' : '#fff0e5').setScale(selected ? 1.03 : 1);
+        shine.setScale(selected ? 1.025 : 1);
+      };
+      const activate = (): void => {
+        if (actionLocked) return;
+        actionLocked = true;
+        audioManager.play('buttonmenu');
+        this.tweens.add({
+          targets: [button, shine, buttonText],
+          scaleX: 0.96,
+          scaleY: 0.92,
+          duration: 70,
+          yoyo: true,
+          onComplete: onPress,
+        });
+      };
+      button.on('pointerover', () => this.setPauseSelection(index));
+      button.on('pointerup', activate);
+      this.pauseActions[index] = activate;
+      this.pauseSelectionRenderers[index] = renderSelection;
+
+      return [buttonShadow, button, shine, buttonText];
+    };
+
+    const continueObjects = createAction(0, centerY + 2, '▶  CONTINUAR', 0x6723a8, COLORS.gold, () => this.closePause());
+    const menuObjects = createAction(1, centerY + 88, '⌂  VOLVER AL MENÚ', 0xc52f61, 0xff8fb4, () => {
+      this.cameras.main.fadeOut(300, 18, 15, 45);
+      this.time.delayedCall(320, () => this.scene.start('MenuScene'));
+    });
+    const hint = this.add.text(centerX, centerY + 151, '↑ ↓ / W S  •  ENTER / ESPACIO  •  ESC', {
+      fontFamily: 'monospace', fontSize: '12px', color: '#c8bfe8',
+    }).setOrigin(0.5).setAlpha(0.72);
+
+    this.modal = this.add.container(0, 0, [
+      shadow, panel, innerBorder, topAccent, title, subtitle,
+      ...continueObjects, ...menuObjects, hint,
+    ]).setScrollFactor(0).setDepth(300).setScale(0.86).setAlpha(0);
+    this.setPauseSelection(0);
+
+    this.tweens.add({ targets: this.pauseShade, alpha: 1, duration: 220 });
+    this.tweens.add({ targets: this.modal, scale: 1, alpha: 1, duration: 260, ease: 'Back.Out' });
+  }
+
+  private closePause(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    const modal = this.modal;
+    const shade = this.pauseShade;
+    modal?.disableInteractive();
+    shade?.disableInteractive();
+    this.tweens.add({ targets: shade, alpha: 0, duration: 150 });
+    this.tweens.add({
+      targets: modal,
+      alpha: 0,
+      scale: 0.9,
+      duration: 150,
+      onComplete: () => {
+        modal?.destroy(true);
+        shade?.destroy();
+      },
+    });
+    this.modal = undefined;
+    this.pauseShade = undefined;
+    this.pauseActions = [];
+    this.pauseSelectionRenderers = [];
+    this.modalType = undefined;
+    this.physics.resume();
+    this.player.setControlsEnabled(true);
+    this.controls.setVisible(true);
+  }
+
+  private setPauseSelection(index: number): void {
+    if (!this.paused || this.pauseSelectionRenderers.length === 0) return;
+    this.pauseSelection = Phaser.Math.Clamp(index, 0, this.pauseSelectionRenderers.length - 1);
+    this.pauseSelectionRenderers.forEach((render, itemIndex) => render(itemIndex === this.pauseSelection));
+  }
+
+  private clearInteractionState(): void {
+    this.paused = false;
+    this.modal = undefined;
+    this.modalType = undefined;
+    this.pauseShade = undefined;
+    this.pauseActions = [];
+    this.pauseSelectionRenderers = [];
+    this.lastJumpDown = false;
   }
 
   private tryEnding(): void {
