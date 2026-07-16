@@ -14,6 +14,12 @@ class AudioManager {
 
   isEnabled(): boolean { return this.enabled; }
 
+  async enableAndStartMusic(): Promise<void> {
+    this.enabled = true;
+    localStorage.setItem('romantic-sound', 'on');
+    await this.startMusic();
+  }
+
   toggle(): boolean {
     this.enabled = !this.enabled;
     localStorage.setItem('romantic-sound', this.enabled ? 'on' : 'off');
